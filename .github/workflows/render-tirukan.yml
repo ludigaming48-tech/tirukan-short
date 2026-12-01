@@ -19,6 +19,8 @@
 #      (3 frame B1 30-32 — frame 30 harus byte-identik dengan render lokal v2:
 #      sha256 0938dc2a93e47fdee9189e2eb6d0e6b141da9e88349b709ed6c67bb7add477af).
 #      v1: 05e06032… — v2 scene dibangun ulang (char2d.js baru), sha berubah.
+#      v2-fixed (1 Des 2026): easing B1 diubah (0.2*smooth+0.8*u, anti-freeze
+#      pembuka) — frame 30 lokal baru: cc9d8c5b… (v2 lama 0938dc2a…).
 #   3. Kalau test lolos, Run workflow > mode: full — 10 job paralel, satu per
 #      chunk (total 1192 frame, 1080x1920, 30 fps, 42,402 dtk).
 #   4. Download 10 artifact tirukan-t-*.zip, gabung jadi frames/b1..b5/*.jpg,
@@ -87,8 +89,8 @@ jobs:
         run: |
           ls -la out/tirukan-test/b1/
           sha256sum out/tirukan-test/b1/f_0030.png
-          echo "frame 30 lokal v2 (referensi): 0938dc2a93e47fdee9189e2eb6d0e6b141da9e88349b709ed6c67bb7add477af"
-          test "$(sha256sum out/tirukan-test/b1/f_0030.png | cut -d' ' -f1)" = "0938dc2a93e47fdee9189e2eb6d0e6b141da9e88349b709ed6c67bb7add477af" && echo "DETERMINISTIK: frame 30 byte-identik render lokal v2" || echo "PERINGATAN: frame 30 TIDAK identik render lokal v2 — cek visual sebelum full"
+          echo "frame 30 lokal v2-fixed (referensi): cc9d8c5b8e01194d436245eb8482f743a3b45d768b45147b058c52a8172cf7cc"
+          test "$(sha256sum out/tirukan-test/b1/f_0030.png | cut -d' ' -f1)" = "cc9d8c5b8e01194d436245eb8482f743a3b45d768b45147b058c52a8172cf7cc" && echo "DETERMINISTIK: frame 30 byte-identik render lokal v2-fixed" || echo "PERINGATAN: frame 30 TIDAK identik render lokal v2-fixed — cek visual sebelum full"
       - uses: actions/upload-artifact@v4
         with:
           name: tirukan-test

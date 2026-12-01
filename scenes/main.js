@@ -133,7 +133,15 @@ async function main() {
   const built = buildScene(scene, { ...cfg, seg: segN }, tLocal, u);
 
   // --- kamera keyframe (P7): smoothstep, TIDAK PERNAH diam + napas halus
-  const k = smooth(u);
+  // B1-ONLY (1 Des 2026, freeze pembuka 0-1,0 dtk di v2): smoothstep
+  // turunannya 0 di u=0 -> ~15 frame pertama B1 nyaris identik; digabung
+  // hold lead-in 15f (desain, JANGAN diubah) jadi freeze 1,0 dtk (v1 = 0).
+  // Blend linear 80% memberi kecepatan awal > 0 sejak frame 1: dk/du >= 0,8
+  // (Δk/frame >= 0,0031, ~2x laju ambang freezedetect yang terukur di v2:
+  // gerak baru terbaca di B1 f15-f17, Δk/frame ~0,0015). k(0,5)=0,5 dan
+  // k(1)=1 tetap sama, jadi framing tengah/akhir B1 hampir tak berubah
+  // (geser maks |Δk| ~0,08 di u~0,25/0,75). Segmen lain tetap smoothstep.
+  const k = segN === 1 ? 0.2 * smooth(u) + 0.8 * u : smooth(u);
   const cam = new THREE.PerspectiveCamera(cfg.cam.fov, W / H, 0.1, 300);
   const breathe = Math.sin(tLocal * 0.5) * 0.06;
   cam.position.set(
