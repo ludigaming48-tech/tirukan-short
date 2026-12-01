@@ -1,0 +1,5 @@
+out/
+frames/
+*.mp4
+*.log
+remotion-tmp/

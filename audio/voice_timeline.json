@@ -1,0 +1,66 @@
+{
+ "voice": "avocado_v2:MAI_03",
+ "language": "en",
+ "lead": 0.5,
+ "gap": 0.3,
+ "tail": 1.0,
+ "total_dur": 42.402,
+ "vo_end": 41.402,
+ "segments": [
+  {
+   "beat": "B1",
+   "seg": 1,
+   "start": 0.5,
+   "end": 9.118,
+   "dur": 8.618,
+   "words": 19,
+   "target_beats": 8,
+   "diff_vs_target": 0.618,
+   "text": "Look at this road. Straight, quiet, nothing for miles. One worker, one saw, and one very long day ahead."
+  },
+  {
+   "beat": "B2",
+   "seg": 2,
+   "start": 9.418,
+   "end": 17.987,
+   "dur": 8.569,
+   "words": 22,
+   "target_beats": 9,
+   "diff_vs_target": -0.431,
+   "text": "He kneels down and cuts the road open, right down the middle. Sparks fly. Dust everywhere. The road never saw it coming."
+  },
+  {
+   "beat": "B3",
+   "seg": 3,
+   "start": 18.287,
+   "end": 25.679,
+   "dur": 7.392,
+   "words": 26,
+   "target_beats": 8,
+   "diff_vs_target": -0.608,
+   "text": "Back in the car, he reaches for his coffee \u2014 and it spills all over the seat. Of course it does. It's that kind of day."
+  },
+  {
+   "beat": "B4",
+   "seg": 4,
+   "start": 25.979,
+   "end": 33.582,
+   "dur": 7.603,
+   "words": 18,
+   "target_beats": 7,
+   "diff_vs_target": 0.603,
+   "text": "The sun goes down, the sky turns orange, and he just keeps driving. No rush. Nowhere to be."
+  },
+  {
+   "beat": "B5",
+   "seg": 5,
+   "start": 33.882,
+   "end": 41.402,
+   "dur": 7.521,
+   "words": 17,
+   "target_beats": 8,
+   "diff_vs_target": -0.479,
+   "text": "Then night falls. The headlights cut through the dark \u2014 and the guardrail cuts through his car."
+  }
+ ]
+}

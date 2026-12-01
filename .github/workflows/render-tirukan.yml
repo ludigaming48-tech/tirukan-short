@@ -1,0 +1,164 @@
+# Render tirukan Bookshelf 87qq6Mzz2D8 ("How to GENUINELY make Rick Clips Quality
+# Videos with only Claude") di GitHub Actions — GRATIS.
+#
+# Kenapa ini: Colab T4 GAGAL 3x (1 Des 2026) — penyebab pasti: shader scene TIDAK
+# VALID di backend ANGLE/Vulkan/T4 ("THREE.WebGLProgram: Shader Error 1282 -
+# VALIDATE_STATUS false", "GL_INVALID_OPERATION createPipeline:8330. Internal
+# Vulkan error (-13)"): frame keluar hitam dan main() tak selesai dalam 300 dtk.
+# Jalur CPU SwiftShader TERBUKTI jalan untuk scene ini (proof 6/6 lokal,
+# frame tes f_0030 sha256 05e06032…). Pola ini TERBUKTI di repo
+# ludigaming48-tech/burj-short (render-burj.yml: test 1m09s 30/30, full
+# 46533040484 13/13, frame 0 byte-identik render lokal) dan
+# ludigaming48-tech/perbedaan-saham-vs-kripto (render-fomo.yml: FOMO v2 13/13).
+# Runner TIDAK punya GPU — render memakai SwiftShader (gl:"swiftshader" +
+# --enable-unsafe-swiftshader) via scripts/render-frames.mjs; JANGAN Vulkan/ANGLE.
+#
+# Cara pakai:
+#   1. Push repo ini (termasuk scenes/ + scripts/ + workflow ini) ke main.
+#   2. Tab Actions > "Render tirukan chunks" > Run workflow > mode: test dulu
+#      (3 frame B1 30-32 — frame 30 harus byte-identik dengan render lokal:
+#      sha256 05e06032a1858c6c8fb4c1fed5a0bac567e2dfb40e4ea3a84f31ac2c9125e9ed).
+#   3. Kalau test lolos, Run workflow > mode: full — 10 job paralel, satu per
+#      chunk (total 1192 frame, 1080x1920, 30 fps, 42,402 dtk).
+#   4. Download 10 artifact tirukan-t-*.zip, gabung jadi frames/b1..b5/*.jpg,
+#      rakit mp4 dengan scripts/assemble.sh + audio di VM.
+#
+# Chunk: b1a 0-129 | b1b 130-258 | b2a 0-128 | b2b 129-256 | b3a 0-110 |
+# b3b 111-221 | b4a 0-113 | b4b 114-227 | b5a 0-112 | b5b 113-225.
+# (130+129+129+128+111+111+114+114+113+113 = 1192.)
+#
+# Frame: PNG render ~940 KB dikonversi ke JPEG q:v 3 (~158 KB, pola Burj)
+# supaya artifact muat di jatah 500 MB akun Free (estimasi total ~188 MB).
+# assemble.sh menerima .jpg (symlink memakai ekstensi asli sumbernya).
+#
+# Perangkap yang SUDAH diperbaiki di skrip (jangan ulangi):
+# - render-all.sh menggantung di do_wait sampai http server mati (bash menunggu
+#   background job saat exit; 3 frame selesai 30 dtk tapi skrip keluar 5m31s).
+#   Workflow memakai scripts/render-chunk.sh yang mematikan server eksplisit.
+# - libasound2 berganti nama jadi libasound2t64 di Ubuntu 24.04 (pakai nama baru).
+# - ffmpeg image2 memilih decoder dari EKSTENSI, bukan isi file (JPEG bernama
+#   .png gagal "Invalid PNG signature") — assemble.sh memakai ekstensi asli.
+# - JANGAN --screenshot, JANGAN --run-all-compositor-stages-before-draw.
+# TIDAK ada mining / crypto — ini render video biasa (Three.js).
+
+name: Render tirukan chunks
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = 3 frame B1 30-32 (validasi pipeline + determinisme); full = 10 chunk paralel, 1192 frame"
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  # ---- Mode test: 1 job, B1 frame 30-32, membuktikan Node + Chrome + scene jalan ----
+  test:
+    if: inputs.mode == 'test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chrome + deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ffmpeg python3 wget
+          cd /tmp && wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          google-chrome-stable --version
+          test -x /usr/bin/google-chrome-stable && echo "chrome OK" || (echo "chrome NOT FOUND"; exit 1)
+      - name: Render B1 frames 30-32
+        env:
+          CHROME_PATH: /usr/bin/google-chrome-stable
+          SKIP_JPEG: 1
+        run: ./scripts/render-chunk.sh --seg 1 --frames 30-32 --out out/tirukan-test
+      - name: Verifikasi frame test
+        run: |
+          ls -la out/tirukan-test/b1/
+          sha256sum out/tirukan-test/b1/f_0030.png
+          echo "frame 30 lokal (referensi): 05e06032a1858c6c8fb4c1fed5a0bac567e2dfb40e4ea3a84f31ac2c9125e9ed"
+          test "$(sha256sum out/tirukan-test/b1/f_0030.png | cut -d' ' -f1)" = "05e06032a1858c6c8fb4c1fed5a0bac567e2dfb40e4ea3a84f31ac2c9125e9ed" && echo "DETERMINISTIK: frame 30 byte-identik render lokal" || echo "PERINGATAN: frame 30 TIDAK identik render lokal — cek visual sebelum full"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tirukan-test
+          path: out/tirukan-test
+          retention-days: 5
+
+  # ---- Mode full: 10 job paralel, 1192 frame (satu per chunk) ----
+  render:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - chunk: "t-b1a"
+            seg: 1
+            frames: "0-129"
+          - chunk: "t-b1b"
+            seg: 1
+            frames: "130-258"
+          - chunk: "t-b2a"
+            seg: 2
+            frames: "0-128"
+          - chunk: "t-b2b"
+            seg: 2
+            frames: "129-256"
+          - chunk: "t-b3a"
+            seg: 3
+            frames: "0-110"
+          - chunk: "t-b3b"
+            seg: 3
+            frames: "111-221"
+          - chunk: "t-b4a"
+            seg: 4
+            frames: "0-113"
+          - chunk: "t-b4b"
+            seg: 4
+            frames: "114-227"
+          - chunk: "t-b5a"
+            seg: 5
+            frames: "0-112"
+          - chunk: "t-b5b"
+            seg: 5
+            frames: "113-225"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chrome + deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 ffmpeg python3 wget
+          cd /tmp && wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          google-chrome-stable --version
+          test -x /usr/bin/google-chrome-stable && echo "chrome OK" || (echo "chrome NOT FOUND"; exit 1)
+      - name: Render chunk ${{ matrix.chunk }} (seg ${{ matrix.seg }}, frames ${{ matrix.frames }})
+        env:
+          CHROME_PATH: /usr/bin/google-chrome-stable
+        run: ./scripts/render-chunk.sh --seg ${{ matrix.seg }} --frames "${{ matrix.frames }}" --out out/tirukan-${{ matrix.chunk }}
+      - name: Verifikasi chunk ${{ matrix.chunk }}
+        run: |
+          echo "JPEG di out/tirukan-${{ matrix.chunk }}:"
+          find out/tirukan-${{ matrix.chunk }} -name '*.jpg' | wc -l
+          echo "JPEG <15 KB (mencurigakan, harus 0):"
+          find out/tirukan-${{ matrix.chunk }} -name '*.jpg' -size -15k | wc -l
+          du -sh out/tirukan-${{ matrix.chunk }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tirukan-${{ matrix.chunk }}
+          path: out/tirukan-${{ matrix.chunk }}
+          retention-days: 5
