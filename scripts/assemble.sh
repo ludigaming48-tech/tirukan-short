@@ -17,9 +17,13 @@
 #
 # Alur audio: VO (0 dB) + musik (-23 dB, loop) + SFX (per sfx-plan.tsv, adelay
 # detik absolut) -> mix.wav -> loudnorm ukur -> encode final dengan loudnorm
-# linear=true. Video: frame b1..b5 disusun berurutan jadi satu sekuens;
-# bila jumlah frame < total_dur*30, frame terakhir ditahan (tpad clone)
-# sampai durasi audio; bila lebih, video dipotong ke total_dur.
+# linear=true. Video: frame b1..b5 disusun berurutan jadi satu sekuens, DILENGKAPI
+# holds sinkron VO dari voice_timeline.json — lead-in sebelum B1 (frame pertama
+# B1 ditahan), jeda 0,3 dtk antar beat (frame terakhir beat ditahan), tail
+# setelah B5 — supaya tiap beat mulai TEPAT di detik VO-nya. Tanpa holds ini
+# visual lari sampai 1,7 dtk lebih awal dari VO di B5 (terukur 1 Des 2026:
+# B5 video 32,182 dtk vs VO 33,882 dtk). tpad tetap jadi jaring pengaman bila
+# frame masih kurang dari total_dur*30; bila lebih, video dipotong ke total_dur.
 #
 # Idempotent: boleh dijalankan ulang; output ditimpa, temp dibersihkan.
 # Gagal jelas (exit != 0 + pesan ERROR) bila prasyarat / frame / audio kurang.
@@ -61,27 +65,58 @@ print("VO cocok dengan timeline: %.2f dtk" % vo)
 PYEOF
 [ $? -eq 0 ] || fail "VO tidak cocok dengan timeline"
 
-# ---------- 2. susun urutan frame absolut ----------
+# ---------- 2. susun urutan frame absolut (dengan holds sinkron VO) ----------
 note "menyusun urutan frame b1..b5 ..."
 rm -rf "$SEQ"; mkdir -p "$SEQ"
+# Holds dari timeline: LEAD (lead-in sblm B1), G1..G4 (jeda antar beat),
+# TAILH (tail stlh B5). Fallback 0 semua (perilaku lama) bila tak terbaca.
+read -r LEAD G1 G2 G3 G4 TAILH <<< "$(python3 - "$TIMELINE" <<'PYEOF'
+import json, sys
+try:
+    tl = json.load(open(sys.argv[1]))
+    segs = tl['segments']
+    lead = round(segs[0]['start'] * 30)
+    gaps = [round((segs[i+1]['start'] - (segs[i]['start'] + segs[i]['dur'])) * 30) for i in range(len(segs)-1)]
+    tail = round((tl['total_dur'] - tl['vo_end']) * 30)
+    print(lead, *gaps, tail)
+except Exception:
+    print('0 0 0 0 0 0')
+PYEOF
+)"
+GAPS=("$G1" "$G2" "$G3" "$G4")
+note "holds sinkron VO (frame): lead=$LEAD gap=${GAPS[*]} tail=$TAILH"
+# Ekstensi ditentukan dari frame pertama B1 (dipakai juga untuk lead-in).
+FIRST_B1="$(find "$FRAMES/b1" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -print0 | sort -zV | tr '\0' '\n' | head -1)"
+[ -n "$FIRST_B1" ] || fail "tidak ada frame di $FRAMES/b1"
+SEQEXT="$(echo "${FIRST_B1##*.}" | tr 'A-Z' 'a-z')"; [ "$SEQEXT" = "jpeg" ] && SEQEXT="jpg"
 i=0
-SEQEXT=""
+hold() { # hold <file> <jumlah> — tahan 1 frame sebanyak N frame
+  local f="$1" n="$2" k
+  for ((k=0; k<n; k++)); do ln -s "$f" "$SEQ/f_$(printf '%05d' "$i").$SEQEXT"; i=$((i+1)); done
+}
+[ "$LEAD" -gt 0 ] && hold "$FIRST_B1" "$LEAD"
+bi=0
 for b in b1 b2 b3 b4 b5; do
   d="$FRAMES/$b"
   [ -d "$d" ] || fail "folder beat tidak ada: $d"
-  n=0
+  n=0; LAST=""
   while IFS= read -r -d '' png; do
     [ -s "$png" ] || fail "frame kosong: $png"
     ext="$(echo "${png##*.}" | tr 'A-Z' 'a-z')"
     case "$ext" in png|jpg|jpeg) [ "$ext" = "jpeg" ] && ext="jpg";; *) fail "ekstensi frame tidak didukung: $png";; esac
-    if [ -z "$SEQEXT" ]; then SEQEXT="$ext"; fi
     [ "$ext" = "$SEQEXT" ] || fail "ekstensi frame campur ($ext vs $SEQEXT) — samakan dulu"
+    LAST="$png"
     ln -s "$png" "$SEQ/f_$(printf '%05d' "$i").$ext"
     i=$((i+1)); n=$((n+1))
   done < <(find "$d" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -print0 | sort -zV)
   [ "$n" -gt 0 ] || fail "tidak ada frame di $d"
   echo "  $b: $n frame"
+  # jeda antar beat: tahan frame terakhir beat ini (bukan B5 — tail di bawah)
+  if [ "$bi" -lt 4 ] && [ "${GAPS[$bi]}" -gt 0 ]; then hold "$LAST" "${GAPS[$bi]}"; fi
+  bi=$((bi+1))
 done
+# tail setelah B5: tahan frame terakhir (tpad di bawah menahan sisanya bila kurang)
+[ "$TAILH" -gt 0 ] && hold "$LAST" "$TAILH"
 NSEQ="$i"
 NEED="$(python3 -c "import math;print(math.ceil(float('$TOTAL_DUR')*30))")"
 note "total frame: $NSEQ (butuh $NEED untuk ${TOTAL_DUR} dtk @30fps) | ekstensi: $SEQEXT"
