@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden;background:#000}canvas{display:block}</style></head>
+<body>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const W=1280,H=720;
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H); renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+const cam=new THREE.PerspectiveCamera(50,W/H,0.1,200);
+cam.position.set(6,4,10); cam.lookAt(0,1,0);
+const sun=new THREE.DirectionalLight(0xfff2d0,2.2);
+sun.position.set(8,12,6); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+scene.add(sun); scene.add(new THREE.AmbientLight(0x8090a0,0.6));
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0xB28D50,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+const box=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.MeshStandardMaterial({color:0xA02E2D,roughness:0.6}));
+box.position.set(0,1,0); box.castShadow=true; scene.add(box);
+const sph=new THREE.Mesh(new THREE.SphereGeometry(0.8,24,16),new THREE.MeshStandardMaterial({color:0xF7CF3D,roughness:0.3,metalness:0.4}));
+sph.position.set(-3,0.8,1); sph.castShadow=true; scene.add(sph);
+// 2D stickman digambar di canvas, ditempel sebagai sprite (uji P1: gambar 2D di atas dunia 3D)
+const cv=document.createElement('canvas'); cv.width=256; cv.height=256;
+const cx=cv.getContext('2d');
+cx.strokeStyle='#111'; cx.lineWidth=10; cx.lineCap='round';
+cx.beginPath(); cx.arc(128,60,28,0,Math.PI*2); cx.stroke(); // kepala
+cx.beginPath(); cx.moveTo(128,88); cx.lineTo(128,160); cx.stroke(); // badan
+cx.beginPath(); cx.moveTo(128,110); cx.lineTo(90,150); cx.moveTo(128,110); cx.lineTo(170,140); cx.stroke(); // lengan
+cx.beginPath(); cx.moveTo(128,160); cx.lineTo(100,230); cx.moveTo(128,160); cx.lineTo(155,230); cx.stroke(); // kaki
+const tex=new THREE.CanvasTexture(cv);
+const spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));
+spr.scale.set(2,2,1); spr.position.set(3,1.6,-1); scene.add(spr);
+renderer.render(scene,cam);
+document.title='READY:'+renderer.getContext().getParameter(renderer.getContext().VERSION);
+window.__ready=true;
+</script>
+</body></html>

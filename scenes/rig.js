@@ -96,10 +96,10 @@ export function drawHuman(cv, o) {
   const comp = 1 - Math.abs(wrap) * 0.25; // kompresi di tepi
   c.fillStyle = clothCol;
   c.beginPath();
-  c.moveTo(shX - 34 * comp + wob, shY - 8);
-  c.quadraticCurveTo(shX - 46 * comp + wob, hipY2 + 30, hipX - 30 * comp + wob, hipY2 + 74);
-  c.lineTo(hipX + 30 * comp + wob, hipY2 + 74);
-  c.quadraticCurveTo(shX + 46 * comp + wob, hipY2 + 30, shX + 34 * comp + wob, shY - 8);
+  c.moveTo(shX - 24 * comp + wob, shY - 8);
+  c.quadraticCurveTo(shX - 32 * comp + wob, hipY2 + 30, hipX - 21 * comp + wob, hipY2 + 74);
+  c.lineTo(hipX + 21 * comp + wob, hipY2 + 74);
+  c.quadraticCurveTo(shX + 32 * comp + wob, hipY2 + 30, shX + 24 * comp + wob, shY - 8);
   c.closePath(); c.fill();
   if (cloth.check) { // kemeja kotak hijau (tiruan demo): grid kotak gelap/terang
     c.save(); c.clip();
@@ -141,7 +141,7 @@ export function drawHuman(cv, o) {
   const legR = limb(hipX + 12, hipY2 + 60, pose.legR.a, pose.legR.b, 62, 62, -1);
   if (pose.legL.cross) { legL[1][0] += 26; legL[2][0] += 34; }
   if (pose.legR.cross) { legR[1][0] -= 26; legR[2][0] -= 34; }
-  strokePath(legL, 13, cloth.pants || '#E8DCC0'); strokePath(legR, 13, cloth.pants || '#E8DCC0');
+  strokePath(legL, 7, cloth.pants || '#1A1A1A'); strokePath(legR, 7, cloth.pants || '#1A1A1A');
   // sandal
   c.fillStyle = '#7A5A2E';
   c.beginPath(); c.ellipse(legL[2][0] + 4, legL[2][1] + 2, 12, 5, 0, 0, 7); c.fill();
@@ -150,7 +150,7 @@ export function drawHuman(cv, o) {
   // --- lengan
   const armL = limb(shX - 30, shY + 4, pose.armL.a, pose.armL.b, 52, 48, 1);
   const armR = limb(shX + 30, shY + 4, pose.armR.a, pose.armR.b, 52, 48, -1);
-  strokePath(armL, 12, clothCol); strokePath(armR, 12, clothCol);
+  strokePath(armL, 7, clothCol); strokePath(armR, 7, clothCol);
   // tangan (kulit)
   c.fillStyle = skin;
   c.beginPath(); c.arc(armL[2][0], armL[2][1], 8, 0, 7); c.fill();
@@ -239,15 +239,17 @@ export function drawHuman(cv, o) {
   const bY = eyeY - 12 + brow;
   c.beginPath(); c.moveTo(hx - eyeDX - 7, bY - browTilt); c.lineTo(hx - eyeDX + 7, bY + browTilt); c.stroke();
   c.beginPath(); c.moveTo(hx + eyeDX - 7, bY + browTilt); c.lineTo(hx + eyeDX + 7, bY - browTilt); c.stroke();
-  // mulut: buka + lengkung (senyum/cemberut)
+  // mulut kecil GELAP + kumis (demo) — bukan mulut merah besar
   const mY = hy + 14, mOpen = clamp(mouth, 0, 1);
-  c.strokeStyle = '#5A2A20'; c.lineWidth = 3;
+  c.fillStyle = '#2A1A0E';
+  c.beginPath(); c.ellipse(hx, mY - 6, 8, 2.5, 0, 0, 7); c.fill();
+  c.strokeStyle = '#3A2210'; c.lineWidth = 3;
   c.beginPath();
   if (mOpen < 0.12) {
     c.moveTo(hx - 8, mY - mCurve * 4); c.quadraticCurveTo(hx, mY + mCurve * -6, hx + 8, mY - mCurve * 4);
   } else {
-    c.ellipse(hx, mY, 8, 3 + mOpen * 7, 0, 0, 7);
-    c.fillStyle = '#7A2A20'; c.fill();
+    c.ellipse(hx, mY, 7, 2 + mOpen * 6, 0, 0, 7);
+    c.fillStyle = '#5A2A20'; c.fill();
   }
   c.stroke();
 

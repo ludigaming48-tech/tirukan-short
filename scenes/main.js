@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { SEGMENTS } from './data.js';
 import { buildScene } from './sets.js';
+import { projectChar, drawChar2D } from './char2d.js';
 import { smooth, clamp, lerp } from './rig.js';
 
 const W = 1080, H = 1920, FPS = 30;
@@ -58,10 +59,16 @@ function fitCaption(c, text, maxW) {
   return 30;
 }
 
-function drawOverlay(cfg, seg, tLocal, u) {
+function drawOverlay(cfg, seg, tLocal, u, projectedChars) {
   const cv = document.getElementById('overlay');
   const c = cv.getContext('2d');
   c.clearRect(0, 0, W, H);
+  // --- karakter 2D di atas skeleton 3D (P1): sendi sudah diproyeksikan
+  // lewat kamera final di main() — digambar di sini, DI BAWAH subtitle,
+  // SEBELUM komposit __framePNG (jadi ikut ke frame final + CDP).
+  for (const pc of projectedChars || []) {
+    try { drawChar2D(c, pc, u, tLocal, pc.sunSide ?? 1); } catch (e) { console.error('drawChar gagal:', e); }
+  }
   const fade = cfg.fade ? cfg.fade * u : 0; // S31/S41/S42: peta + teks meredup bersama
   // --- redup peta (di atas WebGL, di bawah teks)
   if (fade > 0) {
@@ -123,7 +130,7 @@ async function main() {
   document.body.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  buildScene(scene, { ...cfg, seg: segN }, tLocal, u);
+  const built = buildScene(scene, { ...cfg, seg: segN }, tLocal, u);
 
   // --- kamera keyframe (P7): smoothstep, TIDAK PERNAH diam + napas halus
   const k = smooth(u);
@@ -151,7 +158,12 @@ async function main() {
   // 0/absen = tanpa roll (kompatibel mundur: segmen lama tanpa field roll aman).
   if (cfg.cam.roll) cam.rotateZ(cfg.cam.roll);
   renderer.render(scene, cam);
-  drawOverlay(cfg, seg, tLocal, u);
+  // Proyeksikan skeleton 3D karakter lewat kamera FINAL (termasuk shake +
+  // roll) — karakter 2D ikut perspektif/parallax kamera 3D.
+  const projectedChars = (built.chars || []).map((ch) => {
+    try { return projectChar(cam, ch); } catch (e) { console.error('projectChar gagal:', e); return null; }
+  }).filter(Boolean);
+  drawOverlay(cfg, seg, tLocal, u, projectedChars);
   // --- tangkap frame final DI DALAM page (anti balapan screenshot):
   // gabung canvas WebGL + overlay 2D ke satu canvas offscreen, simpan dataURL.
   // `chrome --screenshot` menangkap permukaan compositor yang pada GPU Vulkan

@@ -38,13 +38,77 @@ export function grassTexture(seed = 11) {
   return canvasTex(512, 512, (c, w, h) => {
     const r = mulberry32(seed);
     c.fillStyle = '#5E8A46'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3200; i++) {
-      c.fillStyle = ['#4E7A38', '#6FA055', '#7FAE62'][Math.floor(r() * 3)];
-      c.globalAlpha = 0.3 + r() * 0.4;
+    // bilah rumput TEGAK berlapis (demo d_05: rumput bertekstur, bukan bidang)
+    for (let i = 0; i < 5200; i++) {
+      c.fillStyle = ['#4E7A38', '#6FA055', '#7FAE62', '#3E6A2C'][Math.floor(r() * 4)];
+      c.globalAlpha = 0.35 + r() * 0.45;
       const x = r() * w, y = r() * h;
-      c.fillRect(x, y, 1.5, 4 + r() * 5);
+      c.fillRect(x, y, 1.5, 5 + r() * 9);
+    }
+    // helai panjang sesekali (siluet rumput tinggi di depan)
+    c.globalAlpha = 0.5; c.strokeStyle = '#6FA055'; c.lineWidth = 1.5;
+    for (let i = 0; i < 260; i++) {
+      const x = r() * w, y = r() * h;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + (r() - 0.5) * 8, y - 8, x + (r() - 0.5) * 14, y - 14 - r() * 10); c.stroke();
     }
     c.globalAlpha = 1;
+  });
+}
+
+// Beton trotoar: abu terang + bintik + retak halus (B2 — bukan bidang datar).
+export function concreteTexture(seed = 19) {
+  return canvasTex(512, 512, (c, w, h) => {
+    const r = mulberry32(seed);
+    c.fillStyle = '#B9B9B1'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5200; i++) {
+      c.fillStyle = r() > 0.5 ? '#9E9E96' : '#CFCFC7';
+      c.globalAlpha = 0.15 + r() * 0.3;
+      c.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3);
+    }
+    c.globalAlpha = 0.4; c.strokeStyle = '#8A8A82'; c.lineWidth = 1.5;
+    for (let i = 0; i < 16; i++) {
+      let x = r() * w, y = r() * h; c.beginPath(); c.moveTo(x, y);
+      for (let j = 0; j < 5; j++) { x += (r() - 0.5) * 50; y += (r() - 0.5) * 50; c.lineTo(x, y); }
+      c.stroke();
+    }
+    // sambungan panel beton
+    c.globalAlpha = 0.55; c.strokeStyle = '#7E7E76'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, h * 0.5); c.lineTo(w, h * 0.5); c.stroke();
+    c.globalAlpha = 1;
+  });
+}
+
+// Pemandangan lewat kaca depan (B3, siang): langit + cakrawala + jalan yang
+// menghilang ke titik lenyap + ladang kiri-kanan. Digambar dari kode (P5).
+export function windshieldTexture(seed = 23) {
+  return canvasTex(512, 384, (c, w, h) => {
+    const r = mulberry32(seed);
+    const sky = c.createLinearGradient(0, 0, 0, h * 0.55);
+    sky.addColorStop(0, '#7FB8E8'); sky.addColorStop(1, '#CFE8F5');
+    c.fillStyle = sky; c.fillRect(0, 0, w, h * 0.55);
+    // awan lembut
+    c.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 6; i++) {
+      const x = r() * w, y = 20 + r() * 110;
+      for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(x + j * 26 - 36, y + (r() - 0.5) * 10, 26 + r() * 14, 12 + r() * 6, 0, 0, 7); c.fill(); }
+    }
+    // cakrawala: pepohonan jauh + ladang
+    c.fillStyle = '#5E8A46'; c.fillRect(0, h * 0.52, w, h * 0.48);
+    c.fillStyle = '#C9A84A'; c.fillRect(w * 0.62, h * 0.52, w * 0.38, h * 0.48);
+    c.fillStyle = '#4E7A38';
+    for (let i = 0; i < 26; i++) { c.beginPath(); c.arc(r() * w, h * 0.52 + r() * 8, 5 + r() * 9, 0, 7); c.fill(); }
+    // jalan: trapesium ke titik lenyap di tengah cakrawala
+    c.fillStyle = '#3A3A3E';
+    c.beginPath();
+    c.moveTo(w * 0.42, h * 0.54); c.lineTo(w * 0.58, h * 0.54);
+    c.lineTo(w * 0.86, h); c.lineTo(w * 0.14, h); c.closePath(); c.fill();
+    c.fillStyle = '#F7CF3D';
+    for (let i = 0; i < 5; i++) {
+      const y0 = h * (0.58 + i * 0.085), hh = 4 + i * 5, ww = 3 + i * 3;
+      c.fillRect(w * 0.5 - ww / 2, y0, ww, hh);
+    }
+    c.fillStyle = '#F6F2DA';
+    c.fillRect(w * 0.16, h * 0.55, 4, h * 0.45); c.fillRect(w * 0.83, h * 0.55, 4, h * 0.45);
   });
 }
 
@@ -240,15 +304,25 @@ export function addColumn(scene, x, z, h = 5, { color = 0xE8DCC0 } = {}) {
   scene.add(grp); return grp;
 }
 export function addTree(scene, x, z, s = 1, seed = 3) {
+  // Pohon BESAR bervolume (demo d_05/d_06): batang TEBAL + cabang + 5 kanopi
+  // bola bervariasi (bukan satu blob) — terbaca 3D dari semua sudut.
   const r = mulberry32(seed + Math.floor(x * 10) + Math.floor(z * 7));
   const grp = new THREE.Group(); grp.position.set(x, 0, z); grp.scale.setScalar(s);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 2.4, 8), M(0x6B4A1A, 1));
-  trunk.position.y = 1.2; trunk.castShadow = true; grp.add(trunk);
-  for (let i = 0; i < 3; i++) {
-    const f = new THREE.Mesh(new THREE.SphereGeometry(1.1 - i * 0.18, 12, 10),
-      M(i % 2 ? 0x4E7A38 : 0x5E8A46, 1));
-    f.position.set((r() - 0.5) * 0.9, 2.6 + i * 0.55, (r() - 0.5) * 0.9);
-    f.castShadow = true; grp.add(f);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 3.4, 10), M(0x5A3A16, 1));
+  trunk.position.y = 1.7; trunk.castShadow = true; grp.add(trunk);
+  // cabang miring ke kanopi
+  for (const [bx, bz, rz, rx] of [[0.5, 0.2, -0.7, 0.1], [-0.5, -0.15, 0.7, -0.1], [0.1, 0.5, -0.15, -0.7]]) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.6, 8), M(0x5A3A16, 1));
+    br.position.set(bx, 3.4, bz); br.rotation.z = rz; br.rotation.x = rx; br.castShadow = true; grp.add(br);
+  }
+  const greens = [0x4E7A38, 0x5E8A46, 0x6FA055, 0x42682E, 0x557F3C];
+  const blobs = [[0, 4.6, 0, 1.55], [1.15, 4.0, 0.3, 1.15], [-1.1, 4.1, -0.25, 1.2], [0.3, 5.3, -0.3, 1.05], [-0.4, 3.9, 0.7, 0.95]];
+  for (let i = 0; i < blobs.length; i++) {
+    const [bx, by, bz, br2] = blobs[i];
+    const f = new THREE.Mesh(new THREE.SphereGeometry(br2 * (0.92 + r() * 0.16), 14, 12),
+      M(greens[i % greens.length], 1));
+    f.position.set(bx, by, bz);
+    f.castShadow = true; f.receiveShadow = true; grp.add(f);
   }
   scene.add(grp); return grp;
 }
@@ -368,9 +442,19 @@ export function fieldTexture(seed = 37, gold = false) {
     }
     c.globalAlpha = 0.35; c.strokeStyle = gold ? '#8A7028' : '#3E5A28'; c.lineWidth = 2;
     for (let y = 0; y < h; y += 12) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + (r() - 0.5) * 8); c.stroke(); }
-    for (let i = 0; i < 1500; i++) {
-      c.fillStyle = gold ? '#E8CC7A' : '#7FAE62'; c.globalAlpha = 0.2 + r() * 0.3;
-      c.fillRect(r() * w, r() * h, 2, 3 + r() * 4);
+    // bilah tegak padat (tekstur rumput/gandum — demo d_05/d_06)
+    for (let i = 0; i < 4500; i++) {
+      c.fillStyle = gold ? ['#E8CC7A', '#C9A84A', '#D9BC5E'][Math.floor(r() * 3)] : ['#7FAE62', '#5E8A46', '#6FA055'][Math.floor(r() * 3)];
+      c.globalAlpha = 0.25 + r() * 0.35;
+      c.fillRect(r() * w, r() * h, 1.5, 3 + r() * 6);
+    }
+    if (gold) { // tangkai gandum tegak + bulir
+      c.globalAlpha = 0.6; c.strokeStyle = '#8A7028'; c.lineWidth = 1.5;
+      for (let i = 0; i < 320; i++) {
+        const x = r() * w, y = r() * h;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y - 12 - r() * 8); c.stroke();
+        c.fillStyle = '#E8CC7A'; c.beginPath(); c.ellipse(x, y - 14 - r() * 8, 2.5, 4, 0, 0, 7); c.fill();
+      }
     }
     c.globalAlpha = 1;
   });

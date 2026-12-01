@@ -6,7 +6,7 @@
 # VALIDATE_STATUS false", "GL_INVALID_OPERATION createPipeline:8330. Internal
 # Vulkan error (-13)"): frame keluar hitam dan main() tak selesai dalam 300 dtk.
 # Jalur CPU SwiftShader TERBUKTI jalan untuk scene ini (proof 6/6 lokal,
-# frame tes f_0030 sha256 05e06032…). Pola ini TERBUKTI di repo
+# frame tes f_0030 v2 sha256 0938dc2a…). Pola ini TERBUKTI di repo
 # ludigaming48-tech/burj-short (render-burj.yml: test 1m09s 30/30, full
 # 46533040484 13/13, frame 0 byte-identik render lokal) dan
 # ludigaming48-tech/perbedaan-saham-vs-kripto (render-fomo.yml: FOMO v2 13/13).
@@ -16,8 +16,9 @@
 # Cara pakai:
 #   1. Push repo ini (termasuk scenes/ + scripts/ + workflow ini) ke main.
 #   2. Tab Actions > "Render tirukan chunks" > Run workflow > mode: test dulu
-#      (3 frame B1 30-32 — frame 30 harus byte-identik dengan render lokal:
-#      sha256 05e06032a1858c6c8fb4c1fed5a0bac567e2dfb40e4ea3a84f31ac2c9125e9ed).
+#      (3 frame B1 30-32 — frame 30 harus byte-identik dengan render lokal v2:
+#      sha256 0938dc2a93e47fdee9189e2eb6d0e6b141da9e88349b709ed6c67bb7add477af).
+#      v1: 05e06032… — v2 scene dibangun ulang (char2d.js baru), sha berubah.
 #   3. Kalau test lolos, Run workflow > mode: full — 10 job paralel, satu per
 #      chunk (total 1192 frame, 1080x1920, 30 fps, 42,402 dtk).
 #   4. Download 10 artifact tirukan-t-*.zip, gabung jadi frames/b1..b5/*.jpg,
@@ -86,8 +87,8 @@ jobs:
         run: |
           ls -la out/tirukan-test/b1/
           sha256sum out/tirukan-test/b1/f_0030.png
-          echo "frame 30 lokal (referensi): 05e06032a1858c6c8fb4c1fed5a0bac567e2dfb40e4ea3a84f31ac2c9125e9ed"
-          test "$(sha256sum out/tirukan-test/b1/f_0030.png | cut -d' ' -f1)" = "05e06032a1858c6c8fb4c1fed5a0bac567e2dfb40e4ea3a84f31ac2c9125e9ed" && echo "DETERMINISTIK: frame 30 byte-identik render lokal" || echo "PERINGATAN: frame 30 TIDAK identik render lokal — cek visual sebelum full"
+          echo "frame 30 lokal v2 (referensi): 0938dc2a93e47fdee9189e2eb6d0e6b141da9e88349b709ed6c67bb7add477af"
+          test "$(sha256sum out/tirukan-test/b1/f_0030.png | cut -d' ' -f1)" = "0938dc2a93e47fdee9189e2eb6d0e6b141da9e88349b709ed6c67bb7add477af" && echo "DETERMINISTIK: frame 30 byte-identik render lokal v2" || echo "PERINGATAN: frame 30 TIDAK identik render lokal v2 — cek visual sebelum full"
       - uses: actions/upload-artifact@v4
         with:
           name: tirukan-test
