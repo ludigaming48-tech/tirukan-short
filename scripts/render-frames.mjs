@@ -198,11 +198,24 @@ async function getJson(path) {
   return res.json();
 }
 
+// Hapus profil Chrome sementara — tahan banting. rmSync rekursif bisa kena
+// balapan ENOTEMPTY (Chrome masih menulis di Default/ saat proses di-SIGKILL —
+// 1 Des 2026: 5/10 job Actions gagal PERSIS di sini, padahal semua frame SUDAH
+// dirender; uncaught exception membuat exit code 1 dan artifact tak terunggah).
+// Profil ada di /tmp dan dibersihkan runner; gagal hapus = abaikan saja.
+async function rmProfile(profile) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { rmSync(profile, { recursive: true, force: true }); return; }
+    catch { await sleep(1000); }
+  }
+  try { rmSync(profile, { recursive: true, force: true }); } catch { /* abaikan — /tmp dibersihkan runner */ }
+}
+
 // Satu Chrome per segmen (isolasi: bila GPU process mati di tengah segmen,
 // segmen berikut mulai dari Chrome baru). Profil sementara dihapus tiap segmen.
 async function startChrome(segN) {
   const profile = join(tmpdir(), `tirukan-chrome-${process.pid}-${segN}`);
-  rmSync(profile, { recursive: true, force: true });
+  await rmProfile(profile);
   const child = spawn(CHROME, [
     '--headless=new', '--no-sandbox', '--hide-scrollbars',
     '--window-size=1080,1920', `--remote-debugging-port=${DBG_PORT}`,
@@ -240,16 +253,16 @@ async function startChrome(segN) {
     return { child, cdp, profile };
   } catch (e) {
     try { child.kill('SIGKILL'); } catch { /* abaikan */ }
-    rmSync(profile, { recursive: true, force: true });
+    await rmProfile(profile);
     throw e;
   }
 }
 
-function stopChrome(session) {
+async function stopChrome(session) {
   if (!session) return;
   try { session.cdp.close(); } catch { /* abaikan */ }
   try { session.child.kill('SIGKILL'); } catch { /* abaikan */ }
-  rmSync(session.profile, { recursive: true, force: true });
+  await rmProfile(session.profile);
 }
 
 // Tangkap 1 frame: navigasi -> tunggu __ready -> ambil __framePNG -> tulis PNG.
@@ -380,7 +393,7 @@ for (const segN of segs) {
         // hitam/putih, nyalakan Chrome baru sekali lalu coba lagi frame ini.
         if (attempt === 0 && (needsRestart(e) || !session.cdp.alive)) {
           console.error(`b${segN} f${f}: restart Chrome (${e.message}) — nyalakan ulang...`);
-          stopChrome(session);
+          await stopChrome(session);
           try { session = await startChrome(segN); } catch (e2) { lastErr = e2; break; }
         }
       }
@@ -392,7 +405,7 @@ for (const segN of segs) {
     }
     if (done % 200 === 0) console.log(`... ${done}/${totalFrames} frame OK`);
   }
-  stopChrome(session);
+  await stopChrome(session);
   console.log(`b${segN} selesai (frame ${f0}-${f1} dari ${nFrames})`);
 }
 console.log(`SELESAI: ${done}/${totalFrames} frame OK, gagal: ${failed.length}`);
